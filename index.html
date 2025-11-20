@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analisi Stakeholder Beigua</title>
+    <!-- Chosen Palette: Calm Teal & Amber -->
+    <!-- Application Structure Plan: Ho scelto una struttura a dashboard interattiva con due colonne. La colonna destra (principale su mobile) è dedicata alla visualizzazione principale: un bubble chart (Chart.js) che mappa tutti gli stakeholder sulla matrice 3x3 Influenza/Interesse. La colonna sinistra (in alto su mobile) contiene l'introduzione, i controlli (filtri per strategia) e un'area di dettaglio. Questo design permette all'utente di avere una visione d'insieme immediata (il grafico), ma anche di filtrare la visualizzazione per strategia (es. "Coinvolgere Strettamente") o di analizzare un singolo attore cliccando sul grafico. Questo flusso (Visione d'Insieme -> Filtro -> Dettaglio) è molto intuitivo per esplorare e comprendere i dati. -->
+    <!-- Visualization & Content Choices: Dati: Stakeholder, Interesse (1-3), Influenza (1-3) dal Foglio2.csv. Goal: Mappare e classificare gli stakeholder per la strategia e per categoria. Visualizzazione: Bubble Chart (Chart.js) con JITTERING. Le bolle sono colorate per CATEGORIA e la loro FORMA è determinata dalla STRATEGIA. I dati sono divisi in 5 dataset (uno per ogni categoria). Legenda COLORE gestita automaticamente da Chart.js. La Legenda FORMA è stata rimossa su richiesta. Confermato NO SVG, NO Mermaid. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap');
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 450px;
+            max-height: 450px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 600px;
+                max-height: 600px;
+            }
+        }
+        .filter-btn.active {
+            background-color: #0d9488;
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+    </style>
+</head>
+<body class="bg-gray-50 text-gray-800">
+
+    <div class="container mx-auto p-4 md:p-8">
+        
+        <header class="mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-teal-800 mb-2">Analisi Stakeholder Beigua</h1>
+            <p class="text-lg text-gray-600">Matrice interattiva Influenza / Interesse</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+
+            <!-- Colonna Sinistra: Controlli e Dettagli -->
+            <div class="lg:col-span-1 space-y-6">
+                
+                <div>
+                    <h2 class="text-xl font-semibold text-teal-700 mb-3">Esplora la Matrice</h2>
+                    <!-- PARAGRAFO ELIMINATO COME RICHIESTO -->
+                </div>
+
+                <div>
+                    <h3 class="text-lg font-semibold text-gray-700 mb-3">Filtra per Strategia</h3>
+                    <div id="filter-buttons" class="flex flex-wrap gap-2">
+                        <button class="filter-btn active" data-strategy="Tutti">Tutti</button>
+                        <button class="filter-btn" data-strategy="Coinvolgere Strettamente">Coinvolgere Strettamente</button>
+                        <button class="filter-btn" data-strategy="Tenere Soddisfatti">Tenere Soddisfatti</button>
+                        <button class="filter-btn" data-strategy="Tenere Informati">Tenere Informati</button>
+                        <button class="filter-btn" data-strategy="Monitorare">Monitorare</button>
+                    </div>
+                </div>
+
+                <!-- NOTA ESPLICATIVA DINAMICA -->
+                <div id="strategy-note" class="p-4 bg-amber-50 border-l-4 border-amber-400 text-amber-900 rounded-r-lg min-h-[4rem]">
+                    <p id="strategy-note-text" class="text-sm">Seleziona una strategia per visualizzare la nota esplicativa.</p>
+                </div>
+                <!-- FINE NOTA ESPLICATIVA DINAMICA -->
+
+                <div id="detail-card" class="bg-white p-5 rounded-lg shadow-lg hidden">
+                    <h3 class="text-xl font-bold text-teal-800 mb-3" id="detail-name"></h3>
+                    <div class="space-y-2">
+                         <div>
+                            <span class="font-semibold text-gray-600">Strategia di Coinvolgimento:</span>
+                            <span class="block text-lg font-bold" id="detail-strategy"></span>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-gray-600">Categoria:</span>
+                            <span class="font-medium text-gray-900" id="detail-category"></span>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-gray-600">Livello di Interesse (X):</span>
+                            <span class="font-medium text-gray-900" id="detail-interest"></span>
+                        </div>
+                        <div>
+                            <span class="font-semibold text-gray-600">Livello di Influenza (Y):</span>
+                            <span class="font-medium text-gray-900" id="detail-influence"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <div id="detail-prompt" class="bg-blue-50 border-l-4 border-blue-400 p-4 rounded-r-lg">
+                    <p class="text-blue-800">Clicca su una bolla nel grafico per visualizzare i dettagli dello stakeholder.</p>
+                </div>
+
+            </div>
+
+            <!-- Colonna Destra: Grafico e Legenda -->
+            <div class="lg:col-span-2 bg-white p-4 rounded-lg shadow-xl">
+                <div class="chart-container">
+                    <canvas id="stakeholderMatrix"></canvas>
+                </div>
+                
+                <div class="mt-4 grid grid-cols-1 gap-4">
+                    <!-- Legenda Categorie (COLORE - Gestita da Chart.js) -->
+                    <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+                        <h3 class="text-lg font-semibold text-gray-700 mb-2">Legenda Colore (Categoria)</h3>
+                        <!-- Chart.js inserirà qui la sua legenda automatica -->
+                        <div id="category-legend-chart" class="flex flex-wrap gap-x-4 gap-y-2 text-sm"></div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        const strategyExplanations = {
+            "Tutti": "Visualizza tutti gli stakeholder. Il colore indica la Categoria e la forma indica la Strategia di Coinvolgimento.",
+            "Coinvolgere Strettamente": "Alto Interesse / Alta Influenza. Priorità Massima. Devono essere coinvolti attivamente in tutte le fasi dei progetti.",
+            "Tenere Soddisfatti": "Basso Interesse / Alta Influenza (o Alto Interesse / Media Influenza). Questi attori possono bloccare i processi. Bisogna assicurarsi che i loro bisogni siano soddisfatti e mantenerli informati proattivamente.",
+            "Tenere Informati": "Alto Interesse / Bassa Influenza. Questi attori sono alleati preziosi. Mantenere informati per garantire motivazione e supporto continuo.",
+            "Monitorare": "Basso Interesse / Bassa Influenza. Priorità Bassa. Monitorare i loro bisogni in modo passivo e fornire informazioni di base a intervalli regolari."
+        };
+
+        const stakeholderData = [
+            { name: 'AGEA', x: 3, y: 3, category: 'Istituzioni Pubbliche' },
+            { name: 'Città Metropolitana di Genova', x: 1, y: 2, category: 'Enti Finanziari/Supporto' },
+            { name: 'CNR', x: 1, y: 2, category: 'Enti Scientifici/Formazione' },
+            { name: 'Compagnia di San Paolo', x: 1, y: 2, category: 'Enti Finanziari/Supporto' },
+            { name: 'Comuni', x: 3, y: 3, category: 'Istituzioni Pubbliche' },
+            { name: 'Consorzio Alta Valle d\'Orba', x: 1, y: 1, category: 'Imprese/Servizi Esterni' },
+            { name: 'GSE Spa', x: 1, y: 2, category: 'Imprese/Servizi Esterni' },
+            { name: 'MEF-IGRUE', x: 2, y: 3, category: 'Istituzioni Pubbliche' },
+            { name: 'Regione Liguria', x: 3, y: 3, category: 'Istituzioni Pubbliche' },
+            { name: 'UniGE', x: 3, y: 3, category: 'Enti Scientifici/Formazione' },
+            { name: 'WWF', x: 1, y: 2, category: 'Associazioni/Terzo Settore' },
+            { name: 'Associazioni e cooperative locali del Terzo settore', x: 3, y: 2, category: 'Associazioni/Terzo Settore' },
+            { name: 'Cooperativa DAFNE', x: 3, y: 2, category: 'Associazioni/Terzo Settore' },
+            { name: 'Cooperativa Sherwood + incarichi esterni (rendicontazione e monitoraggio)', x: 1, y: 1, category: 'Associazioni/Terzo Settore' },
+            { name: 'Ditte esterne per manutenzioni e riparazioni', x: 1, y: 1, category: 'Imprese/Servizi Esterni' },
+            { name: 'Incarico esterno per valutazione Certificazione Ambientale', x: 1, y: 1, category: 'Imprese/Servizi Esterni' },
+            { name: 'Strutture ricettive Comune di Sassello', x: 1, y: 1, category: 'Imprese/Servizi Esterni' }
+        ];
+
+        const categoryColors = {
+            'Istituzioni Pubbliche': 'rgba(234, 88, 12, 0.8)', 
+            'Enti Scientifici/Formazione': 'rgba(5, 150, 105, 0.8)', 
+            'Associazioni/Terzo Settore': 'rgba(234, 179, 8, 0.8)', 
+            'Imprese/Servizi Esterni': 'rgba(59, 130, 246, 0.8)', 
+            'Enti Finanziari/Supporto': 'rgba(124, 58, 237, 0.8)', 
+        };
+        
+        const strategyShapes = {
+            'Coinvolgere Strettamente': 'rect', 
+            'Tenere Soddisfatti': 'triangle',   
+            'Tenere Informati': 'circle',      
+            'Monitorare': 'star',              
+        };
+        
+        const strategyTextColors = {
+            'Coinvolgere Strettamente': '#1e40af',
+            'Tenere Soddisfatti': '#a16207',
+            'Tenere Informati': '#065f46',
+            'Monitorare': '#4b5563',
+        };
+
+
+        function getStrategy(x, y) {
+            if (y === 3) return 'Coinvolgere Strettamente';
+            if (x === 3 && y === 2) return 'Tenere Soddisfatti';
+            if (x === 3 && y === 1) return 'Tenere Informati';
+            if (x === 1 && y === 2) return 'Tenere Soddisfatti';
+            if (x === 1 && y === 1) return 'Monitorare';
+            if (x === 2 && y === 1) return 'Monitorare';
+            if (x === 2 && y === 2) return 'Tenere Soddisfatti';
+            return 'Monitorare';
+        }
+
+        function getInterestLabel(x) {
+            if (x === 1) return `Basso (${x})`;
+            if (x === 2) return `Medio (${x})`;
+            if (x === 3) return `Alto (${x})`;
+            return x;
+        }
+
+        function getInfluenceLabel(y) {
+            if (y === 1) return `Bassa (${y})`;
+            if (y === 2) return `Media (${y})`;
+            if (y === 3) return `Alta (${y})`;
+            return y;
+        }
+
+        function getRandomJitter() {
+            return (Math.random() - 0.5) * 0.3; 
+        }
+
+        function createDatasets(data) {
+            const datasets = [];
+            const categories = {};
+
+            data.forEach(s => {
+                const strategy = getStrategy(s.x, s.y);
+
+                const processedS = {
+                    ...s,
+                    strategy: strategy,
+                    x: s.x + getRandomJitter(),
+                    y: s.y + getRandomJitter(),
+                    r: 10, 
+                    pointStyle: strategyShapes[strategy]
+                };
+
+                if (!categories[s.category]) {
+                    categories[s.category] = [];
+                }
+                categories[s.category].push(processedS);
+            });
+
+            for (const category in categories) {
+                datasets.push({
+                    label: category,
+                    data: categories[category],
+                    backgroundColor: categoryColors[category],
+                    borderColor: categoryColors[category].replace('0.8', '1'),
+                    borderWidth: 2,
+                });
+            }
+            return datasets;
+        }
+
+        const datasets = createDatasets(stakeholderData);
+
+        let chartInstance;
+
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const ctx = document.getElementById('stakeholderMatrix').getContext('2d');
+            
+            const detailCard = document.getElementById('detail-card');
+            const detailPrompt = document.getElementById('detail-prompt');
+            const strategyNoteText = document.getElementById('strategy-note-text');
+
+            chartInstance = new Chart(ctx, {
+                type: 'bubble',
+                data: {
+                    datasets: datasets 
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    onClick: (evt) => {
+                        const points = chartInstance.getElementsAtEventForMode(evt, 'point', { intersect: true }, true);
+                        if (points.length) {
+                            const firstPoint = points[0];
+                            const dataset = chartInstance.data.datasets[firstPoint.datasetIndex];
+                            const stakeholder = dataset.data[firstPoint.index];
+                            
+                            if (stakeholder.r === 0) return;
+
+                            const originalStakeholder = stakeholderData.find(d => d.name === stakeholder.name);
+
+                            populateDetailCard({
+                                name: stakeholder.name,
+                                x: originalStakeholder.x,
+                                y: originalStakeholder.y,
+                                strategy: stakeholder.strategy,
+                                category: originalStakeholder.category
+                            });
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: 'Interesse (X)',
+                                font: { size: 16, weight: 'bold' },
+                                padding: { top: 20 }
+                            },
+                            min: 0.5,
+                            max: 3.5,
+                            ticks: {
+                                stepSize: 1,
+                                callback: (value) => {
+                                    if (value === 1) return 'Basso (1)';
+                                    if (value === 2) return 'Medio (2)';
+                                    if (value === 3) return 'Alto (3)';
+                                    return '';
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: 'Influenza (Y)',
+                                font: { size: 16, weight: 'bold' },
+                                padding: { bottom: 20 }
+                            },
+                            min: 0.5,
+                            max: 3.5,
+                            ticks: {
+                                stepSize: 1,
+                                callback: (value) => {
+                                    if (value === 1) return 'Bassa (1)';
+                                    if (value === 2) return 'Media (2)';
+                                    if (value === 3) return 'Alta (3)';
+                                    return '';
+                                }
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            display: true, 
+                            position: 'bottom',
+                            align: 'start',
+                            labels: {
+                                boxWidth: 10,
+                                padding: 15,
+                                generateLabels: (chart) => {
+                                    const labels = Chart.defaults.plugins.legend.labels.generateLabels(chart);
+                                    
+                                    const container = document.getElementById('category-legend-chart');
+                                    container.innerHTML = ''; 
+                                    
+                                    labels.forEach(label => {
+                                        label.pointStyle = 'circle'; 
+                                        const li = document.createElement('div');
+                                        li.className = 'flex items-center space-x-1';
+                                        li.style.cursor = 'pointer';
+                                        
+                                        const spanColor = document.createElement('span');
+                                        spanColor.style.backgroundColor = label.fillStyle;
+                                        spanColor.className = 'w-3 h-3 rounded-full border border-gray-400';
+                                        
+                                        const spanText = document.createElement('span');
+                                        spanText.textContent = label.text;
+                                        
+                                        li.appendChild(spanColor);
+                                        li.appendChild(spanText);
+                                        container.appendChild(li);
+                                    });
+
+                                    return []; 
+                                }
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: (context) => {
+                                    const d = context.raw;
+                                    return `${d.name} | Categoria: ${context.dataset.label}`;
+                                },
+                                afterLabel: (context) => {
+                                    const original = stakeholderData.find(item => item.name === context.raw.name);
+                                    return [
+                                        `Interesse: ${original.x}, Influenza: ${original.y}`,
+                                        `Strategia: ${context.raw.strategy}`
+                                    ];
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {}
+                        }
+                    }
+                }
+            });
+            
+            chartInstance.update();
+
+
+            function populateDetailCard(stakeholder) {
+                document.getElementById('detail-name').textContent = stakeholder.name;
+                document.getElementById('detail-category').textContent = stakeholder.category;
+                document.getElementById('detail-interest').textContent = getInterestLabel(stakeholder.x);
+                document.getElementById('detail-influence').textContent = getInfluenceLabel(stakeholder.y);
+                document.getElementById('detail-strategy').textContent = stakeholder.strategy;
+                
+                const strategyColor = strategyTextColors[stakeholder.strategy] || '#4b5563';
+                document.getElementById('detail-strategy').style.color = strategyColor;
+
+                detailCard.classList.remove('hidden');
+                detailPrompt.classList.add('hidden');
+            }
+
+            const filterButtonsContainer = document.getElementById('filter-buttons');
+            const filterButtons = filterButtonsContainer.querySelectorAll('.filter-btn');
+
+            filterButtonsContainer.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON') return;
+
+                const strategy = e.target.dataset.strategy;
+
+                filterButtons.forEach(btn => {
+                    btn.classList.remove('active');
+                });
+                e.target.classList.add('active');
+
+                filterMatrix(strategy);
+                updateStrategyNote(strategy); // Chiamata per aggiornare la nota esplicativa
+                
+                detailCard.classList.add('hidden');
+                detailPrompt.classList.remove('hidden');
+            });
+
+            function filterMatrix(strategy) {
+                const defaultRadius = 10;
+                chartInstance.data.datasets.forEach(dataset => {
+                    dataset.data.forEach(d => {
+                        const isHidden = (strategy !== 'Tutti' && d.strategy !== strategy);
+                        d.r = isHidden ? 0 : defaultRadius;
+                    });
+                });
+                chartInstance.update();
+            }
+
+            function updateStrategyNote(strategy) {
+                strategyNoteText.textContent = strategyExplanations[strategy] || "Seleziona una strategia per visualizzare la nota esplicativa.";
+            }
+
+            // Inizializza la nota con la strategia 'Tutti' all'avvio
+            updateStrategyNote('Tutti');
+
+
+            filterButtons.forEach(btn => {
+                btn.className = 'filter-btn px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 ease-in-out cursor-pointer bg-white text-gray-700 shadow-sm hover:bg-gray-100 border border-gray-200';
+            });
+            filterButtons[0].classList.add('active');
+            filterButtons[0].classList.remove('bg-white', 'text-gray-700');
+
+        });
+    </script>
+</body>
+</html>
